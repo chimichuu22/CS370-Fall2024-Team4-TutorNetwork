@@ -9,6 +9,9 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+from auth import require_role,logout_user
+student_id = require_role("student")
+
 def show_session(item):
     with st.container(border=True):
         st.write("Tutor:", item["tutor"])
@@ -33,8 +36,9 @@ def wallpaper():
     </style>
     """, unsafe_allow_html=True)
 
-    st.title("Hello, Student!")
-    st.write("Major: Computer Science")
+    full_name = st.session_state["full_name"]
+
+    st.title(f"Welcome back, {full_name}! 🎓")
 
     all_requests = requests()
 
@@ -102,8 +106,6 @@ def features():
     st.write("Current Courses: CS 211, CS 370, MATH 162")
 
     with st.sidebar:
-        st.title("Tutor Hub")
-        st.divider()
 
         if st.button("Home", use_container_width=True):
             st.switch_page("app.py")
@@ -125,8 +127,7 @@ def features():
             st.info("Settings coming soon")
 
         if st.button("Log out", use_container_width=True):
-            st.info("Login/logout will be added later")
-
+            logout_user()
 
 wallpaper()
 features()

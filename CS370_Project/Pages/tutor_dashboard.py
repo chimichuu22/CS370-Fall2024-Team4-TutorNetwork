@@ -8,11 +8,17 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
-st.title("Welcome to Tutor Hub!")
+
+from auth import require_role,logout_user
+tutor_id = require_role("tutor")
+
+full_name = st.session_state["full_name"]
+
+st.title(f"Welcome back, {full_name}! 🎓")
 
 st.write(
-    "Welcome back Tutor, here you can view your "
-    "upcoming sessions and manage your courses."
+    "Here you can view your upcoming sessions "
+    "and manage your courses."
 )
 
 st.divider()
@@ -111,4 +117,4 @@ with st.sidebar:
         "Logout",
         use_container_width=True
     ):
-        st.info("Login/logout will be added later")
+        logout_user()

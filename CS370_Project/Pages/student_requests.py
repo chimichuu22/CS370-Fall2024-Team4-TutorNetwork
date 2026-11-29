@@ -9,6 +9,9 @@ st.set_page_config(
 )
 st.title("📩 Student Requests")
 
+from auth import require_role
+tutor_id = require_role("tutor")
+
 st.write(
     "Review tutoring requests from students "
     "and accept or decline them."

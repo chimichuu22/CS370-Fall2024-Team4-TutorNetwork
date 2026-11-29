@@ -7,3 +7,5 @@ def get_connection():
         sslmode="require",
         connect_timeout=10
     )
+
+

@@ -1,16 +1,35 @@
 
 import streamlit as st
+from auth import login_user
 
 st.set_page_config(
     page_title="TutorHub",
     page_icon="🎓",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
-# Simple CSS for the home page
+
+# Redirect authenticated users
+if st.session_state.get("authenticated", False):
+
+    role = st.session_state.get("role")
+
+    if role == "student":
+        st.switch_page("pages/student_dashboard.py")
+
+    elif role == "tutor":
+        st.switch_page("pages/tutor_dashboard.py")
+
+
+# Homepage CSS
 st.markdown("""
 <style>
+
+[data-testid="stSidebar"] {
+    display: none;
+}
+
 .block-container {
     max-width: 1100px;
     padding-top: 2rem;
@@ -33,27 +52,12 @@ st.markdown("""
     color: #475569;
     font-size: 18px;
 }
+
 </style>
 """, unsafe_allow_html=True)
 
 
-# Navigation sidebar
-with st.sidebar:
-    st.title("🎓 TutorHub")
-    st.write("Your campus tutoring network")
-    st.divider()
-
-    if st.button("🔎 Find Tutors", use_container_width=True):
-        st.switch_page("pages/find_tutors.py")
-
-    if st.button("📚 Student Dashboard", use_container_width=True):
-        st.switch_page("pages/student_dashboard.py")
-
-    if st.button("👩‍🏫 Tutor Dashboard", use_container_width=True):
-        st.switch_page("pages/tutor_dashboard.py")
-
-
-# Welcome section
+# Welcome Section
 st.markdown("""
 <div class="welcome-box">
     <h1>Welcome to TutorHub 🎓</h1>
@@ -65,7 +69,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# Mission section
+# Mission Section
 st.subheader("Our Mission")
 
 st.write(
@@ -78,79 +82,88 @@ st.write(
 st.divider()
 
 
+# Unified Login Section
+left, center, right = st.columns([1, 2, 1])
 
-# Student and Tutor sections
-st.subheader("Get Started")
+with center:
 
-col1, col2 = st.columns(2, gap="large")
-
-# For Students
-with col1:
     with st.container(border=True):
-        st.header("📚 For Students")
+
+        st.header("Login to TutorHub")
 
         st.write(
-            "Find tutors for your courses, explore tutor "
-            "profiles, and get academic help."
+            "Sign in to access your account."
         )
 
-        student_login, student_register = st.columns(2)
+        with st.form("login_form"):
 
-        with student_login:
-            if st.button(
+            email = st.text_input(
+                "Email",
+                placeholder="Enter your email"
+            )
+
+            password = st.text_input(
+                "Password",
+                type="password",
+                placeholder="Enter your password"
+            )
+
+            login = st.form_submit_button(
                 "Login",
-                key="student_login",
                 use_container_width=True,
                 type="primary"
-            ):
-                st.session_state["selected_role"] = "Student"
-                st.switch_page("pages/login.py")
+            )
 
-        with student_register:
+        if login:
+
+            ok, message = login_user(email, password)
+
+            if ok:
+
+                role = st.session_state["role"]
+
+                if role == "student":
+                    st.switch_page(
+                        "pages/student_dashboard.py"
+                    )
+
+                elif role == "tutor":
+                    st.switch_page(
+                        "pages/tutor_dashboard.py"
+                    )
+
+            else:
+                st.error(message)
+
+        st.divider()
+
+        st.write("Don't have an account?")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
             if st.button(
-                "Register",
-                key="student_register",
+                "Register as Student",
                 use_container_width=True
             ):
                 st.session_state["selected_role"] = "Student"
-                st.switch_page("pages/register.py")
+                st.switch_page("pages/student_reg.py")
 
+        with col2:
 
-# For Tutors
-with col2:
-    with st.container(border=True):
-        st.header("👩‍🏫 For Tutors")
-
-        st.write(
-            "Help other students, manage tutoring "
-            "requests, and organize your sessions."
-        )
-
-        tutor_login, tutor_register = st.columns(2)
-
-        with tutor_login:
             if st.button(
-                "Login",
-                key="tutor_login",
-                use_container_width=True,
-                type="primary"
-            ):
-                st.session_state["selected_role"] = "Tutor"
-                st.switch_page("pages/login.py")
-
-        with tutor_register:
-            if st.button(
-                "Register",
-                key="tutor_register",
+                "Register as Tutor",
                 use_container_width=True
             ):
                 st.session_state["selected_role"] = "Tutor"
-                st.switch_page("pages/register.py")
+                st.switch_page("pages/tutor_reg.py")
 
 
 st.divider()
 
-# How the platform works
+
+# How the Platform Works
 st.subheader("How It Works?")
 
 col1, col2, col3 = st.columns(3)
@@ -165,7 +178,10 @@ with col2:
 
 with col3:
     st.markdown("### 🎓 Learn")
-    st.write("Get academic support and improve your skills.")
+    st.write(
+        "Get academic support and improve your skills."
+    )
 
 st.divider()
+
 st.caption("TutorHub | Campus Tutoring Network")

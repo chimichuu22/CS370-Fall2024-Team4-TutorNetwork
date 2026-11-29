@@ -10,6 +10,9 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
+from auth import require_role
+tutor_id = require_role("tutor")
+
 st.title("📚 Publish Courses & Availability")
 
 st.write(
@@ -110,8 +113,3 @@ with st.sidebar:
     ):
         st.switch_page("pages/tutor_dashboard.py")
 
-    if st.button(
-        "🔎 Find Tutors",
-        use_container_width=True
-    ):
-        st.switch_page("pages/find_tutors.py")
