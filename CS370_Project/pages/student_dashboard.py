@@ -1,146 +1,380 @@
 
 import streamlit as st
 from datetime import datetime
-from session_store import requests
+
+from pages.style import apply_style
+
+from components import (
+    sidebar,
+    page_header,
+    session_card,
+    empty_state
+)
+
+from auth import require_role
+
+from session_store import (
+    requests,
+    completed_sessions,
+    submit_feedback
+)
+
+
+# =====================================
+# PAGE CONFIGURATION
+# =====================================
+
 st.set_page_config(
-    page_title="TutorHub",
+    page_title="TutorHub | Student Dashboard",
     page_icon="🎓",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-from auth import require_role,logout_user
+apply_style()
+
+
+# =====================================
+# AUTHENTICATION
+# =====================================
+
 student_id = require_role("student")
 
-def show_session(item):
-    with st.container(border=True):
-        st.write("Tutor:", item["tutor"])
-        st.write("Course:", item["course"])
-        st.write(
-            "Date:",
-            item["when"].strftime("%m/%d/%Y")
-        )
-        st.write(
-            "Time:",
-            item["when"].strftime("%I:%M %p")
-        )
-        st.write("Status:", item["status"])
+full_name = st.session_state["full_name"]
 
 
-def wallpaper():
-    st.markdown("""
-    <style>
-    .stApp {
-        background-color: #FFFFFF;
-    }
-    </style>
-    """, unsafe_allow_html=True)
+# =====================================
+# SIDEBAR
+# =====================================
 
-    full_name = st.session_state["full_name"]
-
-    st.title(f"Welcome back, {full_name}! 🎓")
-
-    all_requests = requests()
-
-    tab1, tab2, tab3 = st.tabs([
-        "Requested session",
-        "Past sessions",
-        "Upcoming session"
-    ])
-
-    # Requested sessions
-    with tab1:
-        st.subheader("Requested Sessions")
-
-        pending = [
-            item for item in all_requests
-            if item["status"] == "Pending"
-        ]
-
-        if not pending:
-            st.info("No pending tutoring requests.")
-
-        for item in pending:
-            show_session(item)
-
-    # Past sessions
-    with tab2:
-        st.subheader("Past Sessions")
-
-        past = [
-            item for item in all_requests
-            if item["status"] == "Completed"
-            or (
-                item["status"] == "Accepted"
-                and item["when"] < datetime.now()
-            )
-        ]
-
-        if not past:
-            st.info("No past tutoring sessions.")
-
-        for item in past:
-            show_session(item)
-
-    # Upcoming sessions
-    with tab3:
-        st.subheader("Upcoming Sessions")
-
-        upcoming = [
-            item for item in all_requests
-            if item["status"] == "Accepted"
-            and item["when"] >= datetime.now()
-        ]
-
-        if not upcoming:
-            st.info("No upcoming tutoring sessions.")
-
-        for item in upcoming:
-            show_session(item)
+sidebar("student", "student_dashboard")
 
 
-def features():
-    st.divider()
+# =====================================
+# LOAD SESSION DATA
+# =====================================
 
-    st.header("My Courses")
-    st.write("Current Courses: CS 211, CS 370, MATH 162")
+all_requests = requests()
+completed = completed_sessions()
 
-    with st.sidebar:
+now = datetime.now()
 
-        if st.button("Home", use_container_width=True):
-            st.switch_page("app.py")
+pending = [
+    item for item in all_requests
+    if item["status"] == "Pending"
+]
 
-        if st.button(
-            "Find a Tutor",
-            use_container_width=True
-        ):
-            st.switch_page("pages/find_tutors.py")
+upcoming = [
+    item for item in all_requests
+    if item["status"] == "Accepted"
+    and item["when"] >= now
+]
 
+past = [
+    item for item in all_requests
+    if item["status"] == "Completed"
+    or (
+        item["status"] == "Accepted"
+        and item["when"] < now
+    )
+]
 
-
-        if st.button("Feedback", use_container_width=True):
-            st.info("Feedback feature coming soon")
-
-        st.divider()
-
-        if st.button("Settings", use_container_width=True):
-            st.info("Settings coming soon")
-
-        if st.button("Log out", use_container_width=True):
-            logout_user()
-
-wallpaper()
-features()
-
-# Show declined requests separately
 declined = [
-    item for item in requests()
+    item for item in all_requests
     if item["status"] == "Declined"
 ]
 
-if declined:
-    st.divider()
-    st.subheader("Declined Requests")
+completed_count = sum(
+    1 for item in all_requests
+    if item["status"] == "Completed"
+)
+
+feedback_lookup = {
+    session["id"]: session
+    for session in completed
+}
+
+upcoming.sort(
+    key=lambda item: item["when"]
+)
+
+past.sort(
+    key=lambda item: item["when"],
+    reverse=True
+)
+
+
+# =====================================
+# FEEDBACK FUNCTION
+# =====================================
+
+def show_feedback(item):
+
+    if item["status"] != "Completed":
+        return
+
+    feedback_item = feedback_lookup.get(
+        item["id"]
+    )
+
+    if feedback_item is None:
+        return
+
+    if feedback_item["feedback_id"] is None:
+
+        with st.expander("Leave session feedback"):
+
+            with st.form(
+                key=f"feedback_form_{item['id']}"
+            ):
+
+                st.write(
+                    "How was your tutoring experience?"
+                )
+
+                selected_rating = st.feedback(
+                    "stars",
+                    key=f"rating_{item['id']}"
+                )
+
+                comments = st.text_area(
+                    "Comments (optional)",
+                    placeholder="Share your experience..."
+                )
+
+                submitted = st.form_submit_button(
+                    "Submit feedback",
+                    type="primary",
+                    use_container_width=True
+                )
+
+                if submitted:
+
+                    if selected_rating is None:
+
+                        st.warning(
+                            "Please select a star rating."
+                        )
+
+                    else:
+
+                        rating = selected_rating + 1
+
+                        success, message = submit_feedback(
+                            item["id"],
+                            rating,
+                            comments
+                        )
+
+                        if success:
+
+                            st.session_state[
+                                "feedback_success"
+                            ] = message
+
+                            st.rerun()
+
+                        else:
+
+                            st.error(message)
+
+    else:
+
+        with st.expander("View your feedback"):
+
+            st.success(
+                "You have already reviewed this session."
+            )
+
+            st.write(
+                "Your rating:",
+                "⭐" * int(feedback_item["rating"])
+            )
+
+            if feedback_item["comments"]:
+
+                st.write(
+                    "Your comments:",
+                    feedback_item["comments"]
+                )
+
+
+# =====================================
+# WELCOME BANNER
+# =====================================
+
+page_header(
+    f"Welcome back, {full_name}!",
+    "Manage your tutoring sessions, connect with tutors, "
+    "and achieve your academic goals.",
+    "student"
+)
+
+if st.button(
+    "Find a Tutor",
+    type="primary",
+    icon=":material/search:",
+    key="dashboard_find_tutor"
+):
+
+    st.switch_page("pages/find_tutors.py")
+
+
+if "feedback_success" in st.session_state:
+
+    st.success(
+        st.session_state.pop("feedback_success")
+    )
+
+
+# =====================================
+# DASHBOARD STATISTICS
+# =====================================
+
+st.subheader("Your learning overview")
+
+col1, col2, col3, col4 = st.columns(4)
+
+with col1:
+
+    st.metric(
+        "Upcoming sessions",
+        len(upcoming)
+    )
+
+with col2:
+
+    st.metric(
+        "Pending requests",
+        len(pending)
+    )
+
+with col3:
+
+    st.metric(
+        "Completed sessions",
+        completed_count
+    )
+
+with col4:
+
+    st.metric(
+        "Total requests",
+        len(all_requests)
+    )
+
+
+st.divider()
+
+
+# =====================================
+# SESSION MANAGEMENT
+# =====================================
+
+st.header("My Sessions")
+
+st.caption(
+    "View and manage your tutoring requests."
+)
+
+tab1, tab2, tab3, tab4 = st.tabs([
+
+    f"Upcoming ({len(upcoming)})",
+
+    f"Pending ({len(pending)})",
+
+    f"Past ({len(past)})",
+
+    f"Declined ({len(declined)})"
+
+])
+
+
+# =====================================
+# UPCOMING SESSIONS
+# =====================================
+
+with tab1:
+
+    if not upcoming:
+
+        empty_state(
+            "No upcoming sessions. "
+            "Find a tutor and schedule your next session."
+        )
+
+    for item in upcoming:
+
+        session_card(item, person="tutor")
+
+
+# =====================================
+# PENDING REQUESTS
+# =====================================
+
+with tab2:
+
+    if not pending:
+
+        empty_state(
+            "No pending tutoring requests."
+        )
+
+    for item in pending:
+
+        session_card(item, person="tutor")
+
+
+# =====================================
+# PAST SESSIONS
+# =====================================
+
+with tab3:
+
+    if not past:
+
+        empty_state(
+            "Your past tutoring sessions will appear here."
+        )
+
+    for item in past:
+
+        session_card(item, person="tutor")
+
+        show_feedback(item)
+
+
+# =====================================
+# DECLINED REQUESTS
+# =====================================
+
+with tab4:
+
+    if not declined:
+
+        empty_state(
+            "No declined tutoring requests."
+        )
 
     for item in declined:
-        show_session(item)
+
+        session_card(item, person="tutor")
+
+
+# =====================================
+# FOOTER
+# =====================================
+
+st.divider()
+
+st.html("""
+<div style="
+    text-align: center;
+    color: #94A3B8;
+    font-size: 12px;
+    padding: 15px;
+">
+    TutorHub &nbsp;·&nbsp; Student Workspace
+    &nbsp;·&nbsp; Campus Learning Network
+</div>
+""")

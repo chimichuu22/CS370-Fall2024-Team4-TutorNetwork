@@ -117,7 +117,8 @@ def requests():
                     tu.full_name AS tutor,
                     c.course_code AS course,
                     a.available_date AS "Date",
-                    a.start_time AS time
+                    a.start_time AS time,
+                    a.end_time
 
                 FROM session_request sr
 
@@ -150,6 +151,10 @@ def requests():
                 request["when"] = datetime.datetime.combine(
                     request["Date"],
                     request["time"]
+                )
+                request["when_end"] = datetime.datetime.combine(
+                    request["Date"],
+                    request["end_time"]
                 )
 
             return results
@@ -432,3 +437,304 @@ def decide(request_id, status):
 
     finally:
         conn.close()
+
+# --------------------------------------------------
+# MARK TUTORING SESSION AS COMPLETED
+# --------------------------------------------------
+
+def complete_session(request_id):
+    tutor_id = require_role("tutor")
+
+    conn = get_connection()
+
+    try:
+        with conn.cursor() as cur:
+
+            # Verify that this request belongs to the tutor
+            cur.execute("""
+                SELECT
+                    sr.status,
+                    a.available_date,
+                    a.end_time
+
+                FROM session_request sr
+
+                JOIN availability a
+                    ON sr.availability_id = a.availability_id
+
+                WHERE sr.request_id = %s
+                  AND a.tutor_id = %s
+
+                FOR UPDATE OF sr
+            """, (
+                request_id,
+                tutor_id
+            ))
+
+            session = cur.fetchone()
+
+            if session is None:
+                return False, "Session not found."
+
+            status, session_date, end_time = session
+
+            if status != "Accepted":
+                return False, "Only accepted sessions can be completed."
+
+            session_end = datetime.datetime.combine(
+                session_date,
+                end_time
+            )
+
+            if session_end > datetime.datetime.now():
+                return False, "You cannot complete a session before it ends."
+
+            cur.execute("""
+                UPDATE session_request
+                SET status = 'Completed'
+                WHERE request_id = %s
+            """, (request_id,))
+
+        conn.commit()
+
+        return True, "Session marked as completed!"
+
+    except Exception as error:
+        conn.rollback()
+        print("Complete session error:", error)
+
+        return False, "Unable to complete session."
+
+    finally:
+        conn.close()
+
+# ------------------------------------------
+# Completed sessions
+# ------------------------------------------
+
+def completed_sessions():
+    student_id = require_role("student")
+
+    conn = get_connection()
+    try:
+        with conn.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        ) as cur:
+            cur.execute("""
+                SELECT
+                    sr.request_id AS id,
+                    sr.status,
+                    a.available_date AS "Date",
+                    a.start_time AS time,
+                    a.end_time,
+                    tu.full_name AS tutor,
+                    c.course_code AS course,
+                    f.feedback_id,
+                    f.rating,
+                    f.comments
+                FROM session_request sr
+                JOIN availability a
+                    ON sr.availability_id = a.availability_id
+                JOIN tutor t
+                    ON a.tutor_id = t.user_id
+                JOIN users tu
+                    ON t.user_id = tu.user_id
+                JOIN course c
+                    ON a.course_id = c.course_id
+                LEFT JOIN feedback f
+                    ON sr.request_id = f.request_id
+                WHERE sr.student_id = %s
+                  AND sr.status = 'Completed'
+                ORDER BY a.available_date DESC, a.start_time DESC
+            """, (student_id,))
+
+            results = [dict(row) for row in cur.fetchall()]
+
+            for session in results:
+                session["when"] = datetime.datetime.combine(
+                    session["Date"], session["time"]
+                )
+
+            return results
+    finally:
+        conn.close()
+
+# ------------------------------------------
+# Submit feedback after completed session
+# ------------------------------------------
+
+def submit_feedback(request_id, rating, comments):
+    student_id = require_role("student")
+
+    if rating < 1 or rating > 5:
+        return False, "Rating must be between 1 and 5."
+
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT sr.status
+                FROM session_request sr
+                WHERE sr.request_id = %s
+                  AND sr.student_id = %s
+                FOR UPDATE
+            """, (request_id, student_id))
+
+            session = cur.fetchone()
+
+            if session is None:
+                return False, "Session not found."
+
+            if session[0] != "Completed":
+                return False, "You can only review completed sessions."
+
+            cur.execute("""
+                SELECT feedback_id
+                FROM feedback
+                WHERE request_id = %s
+            """, (request_id,))
+
+            if cur.fetchone():
+                return False, "You have already reviewed this session."
+
+            cur.execute("""
+                INSERT INTO feedback (
+                    request_id,
+                    rating,
+                    comments
+                )
+                VALUES (%s, %s, %s)
+            """, (request_id, rating, comments.strip()))
+
+        conn.commit()
+        return True, "Your feedback was submitted successfully!"
+
+    except Exception as error:
+        conn.rollback()
+        print("Feedback submission error:", error)
+        return False, "Unable to submit feedback."
+
+    finally:
+        conn.close()
+
+# ------------------------------------------
+# Retrieve feedback for tutor
+# ------------------------------------------
+
+def tutor_feedback():
+    tutor_id = require_role("tutor")
+
+    conn = get_connection()
+    try:
+        with conn.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        ) as cur:
+
+            cur.execute("""
+                SELECT
+                    sr.request_id AS id,
+                    su.full_name AS student,
+                    c.course_code AS course,
+                    f.rating,
+                    f.comments,
+                    f.created_at
+                FROM session_request sr
+                JOIN availability a
+                    ON sr.availability_id = a.availability_id
+                JOIN tutor t
+                    ON a.tutor_id = t.user_id
+                JOIN users su
+                    ON sr.student_id = su.user_id
+                JOIN course c
+                    ON a.course_id = c.course_id
+                JOIN feedback f
+                    ON sr.request_id = f.request_id
+                WHERE t.user_id = %s
+                  AND sr.status = 'Completed'
+                ORDER BY f.created_at DESC
+            """, (tutor_id,))
+
+            return [dict(row) for row in cur.fetchall()]
+
+    finally:
+        conn.close()
+
+# ------------------------------------------
+# Calculate tutor ratings
+# ------------------------------------------
+
+def tutor_ratings():
+    require_role("student")
+
+    conn = get_connection()
+
+    try:
+        with conn.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        ) as cur:
+
+            cur.execute("""
+                SELECT
+                    a.tutor_id,
+                    ROUND(AVG(f.rating), 1) AS average_rating,
+                    COUNT(f.feedback_id) AS review_count
+
+                FROM feedback f
+
+                JOIN session_request sr
+                    ON f.request_id = sr.request_id
+
+                JOIN availability a
+                    ON sr.availability_id = a.availability_id
+
+                WHERE sr.status = 'Completed'
+
+                GROUP BY a.tutor_id
+            """)
+
+            return [dict(row) for row in cur.fetchall()]
+
+    finally:
+        conn.close()
+
+def tutor_reviews(tutor_id):
+    require_role("student")
+
+    conn = get_connection()
+
+    try:
+        with conn.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        ) as cur:
+
+            cur.execute("""
+                SELECT
+                    c.course_code AS course,
+                    f.rating,
+                    f.comments,
+                    f.created_at
+
+                FROM feedback f
+
+                JOIN session_request sr
+                    ON f.request_id = sr.request_id
+
+                JOIN availability a
+                    ON sr.availability_id = a.availability_id
+
+                JOIN course c
+                    ON a.course_id = c.course_id
+
+                WHERE a.tutor_id = %s
+                  AND sr.status = 'Completed'
+
+                ORDER BY f.created_at DESC
+            """, (tutor_id,))
+
+            return [dict(row) for row in cur.fetchall()]
+
+    finally:
+        conn.close()
+        
+
+
