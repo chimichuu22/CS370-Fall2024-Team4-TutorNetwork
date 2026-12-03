@@ -4,37 +4,28 @@ import streamlit as st
 import psycopg2
 import psycopg2.extras
 
-from database import get_connection
 from auth import require_role
+from database import get_connection, release_connection
 
 
-# --------------------------------------------------
-# GET AVAILABLE TUTOR SLOTS
-# --------------------------------------------------
+#this will get the available tutor slots. 
 
-def slots():
-    role = st.session_state.get("role")
-
-    if role == "student":
-        require_role("student")
-        condition = ""
-        params = ()
-
-    elif role == "tutor":
-        tutor_id = require_role("tutor")
-        condition = "AND a.tutor_id = %s"
-        params = (tutor_id,)
-
-    else:
-        st.error("Access denied.")
-        st.stop()
-
+@st.cache_data(ttl=30)
+def _cached_slots(role, tutor_id=None):
     conn = get_connection()
 
     try:
         with conn.cursor(
             cursor_factory=psycopg2.extras.RealDictCursor
         ) as cur:
+
+            condition = ""
+
+            if role == "tutor":
+                condition = "AND a.tutor_id = %s"
+                params = (tutor_id,)
+            else:
+                params = ()
 
             cur.execute(f"""
                 SELECT
@@ -62,6 +53,13 @@ def slots():
                     ON a.course_id = c.course_id
 
                 WHERE u.role = 'tutor'
+                AND (
+                    a.available_date > CURRENT_DATE
+                    OR (
+                        a.available_date = CURRENT_DATE
+                        AND a.start_time > CURRENT_TIME
+                    )
+                )
                 {condition}
 
                 ORDER BY a.available_date, a.start_time
@@ -75,7 +73,23 @@ def slots():
             return results
 
     finally:
-        conn.close()
+        release_connection(conn)
+
+
+def slots():
+    role = st.session_state.get("role")
+
+    if role == "student":
+        require_role("student")
+        return _cached_slots("student")
+
+    elif role == "tutor":
+        tutor_id = require_role("tutor")
+        return _cached_slots("tutor", tutor_id)
+
+    else:
+        st.error("Access denied.")
+        st.stop()
 
 
 # --------------------------------------------------
@@ -160,7 +174,7 @@ def requests():
             return results
 
     finally:
-        conn.close()
+        release_connection(conn)
 
 
 # --------------------------------------------------
@@ -293,6 +307,8 @@ def publish(name, course, date, time, description):
 
         conn.commit()
 
+        _cached_slots.clear()
+
         return True, "Course and availability published successfully!"
 
     except Exception as error:
@@ -302,7 +318,7 @@ def publish(name, course, date, time, description):
         return False, "Unable to publish availability."
 
     finally:
-        conn.close()
+        release_connection(conn)
 
 
 # --------------------------------------------------
@@ -388,7 +404,7 @@ def submit(slot, student_name=None):
         return False, "Unable to submit request."
 
     finally:
-        conn.close()
+        release_connection(conn)
 
 
 # --------------------------------------------------
@@ -436,11 +452,78 @@ def decide(request_id, status):
         return False
 
     finally:
-        conn.close()
+        release_connection(conn)
+
+
+
+
+def accepted_sessions():
+    role = st.session_state.get("role")
+
+    if role == "student":
+        user_id = require_role("student")
+        condition = "sr.student_id = %s"
+
+    elif role == "tutor":
+        user_id = require_role("tutor")
+        condition = "a.tutor_id = %s"
+
+    else:
+        st.error("Access denied.")
+        st.stop()
+
+    conn = get_connection()
+
+    try:
+        with conn.cursor(
+            cursor_factory=psycopg2.extras.RealDictCursor
+        ) as cur:
+
+            cur.execute(f"""
+                SELECT
+                    sr.request_id AS id,
+                    sr.student_id,
+                    a.tutor_id,
+                    c.course_code AS course,
+                    c.course_name AS subject,
+                    su.full_name AS student,
+                    tu.full_name AS tutor,
+                    a.available_date AS session_date,
+                    a.start_time,
+                    a.end_time,
+                    sr.status
+
+                FROM session_request sr
+
+                JOIN availability a
+                    ON sr.availability_id = a.availability_id
+
+                JOIN users su
+                    ON sr.student_id = su.user_id
+
+                JOIN users tu
+                    ON a.tutor_id = tu.user_id
+
+                JOIN course c
+                    ON a.course_id = c.course_id
+
+                WHERE sr.status = 'Accepted'
+                AND {condition}
+
+                ORDER BY a.available_date, a.start_time
+            """, (user_id,))
+
+            return [dict(row) for row in cur.fetchall()]
+
+    finally:
+        release_connection(conn)
+
 
 # --------------------------------------------------
 # MARK TUTORING SESSION AS COMPLETED
 # --------------------------------------------------
+
+
 
 def complete_session(request_id):
     tutor_id = require_role("tutor")
@@ -506,7 +589,8 @@ def complete_session(request_id):
         return False, "Unable to complete session."
 
     finally:
-        conn.close()
+        release_connection(conn)
+        
 
 # ------------------------------------------
 # Completed sessions
@@ -557,7 +641,7 @@ def completed_sessions():
 
             return results
     finally:
-        conn.close()
+        release_connection(conn)
 
 # ------------------------------------------
 # Submit feedback after completed session
@@ -615,7 +699,7 @@ def submit_feedback(request_id, rating, comments):
         return False, "Unable to submit feedback."
 
     finally:
-        conn.close()
+        release_connection(conn)
 
 # ------------------------------------------
 # Retrieve feedback for tutor
@@ -657,7 +741,7 @@ def tutor_feedback():
             return [dict(row) for row in cur.fetchall()]
 
     finally:
-        conn.close()
+        release_connection(conn)
 
 # ------------------------------------------
 # Calculate tutor ratings
@@ -695,7 +779,7 @@ def tutor_ratings():
             return [dict(row) for row in cur.fetchall()]
 
     finally:
-        conn.close()
+        release_connection(conn)
 
 def tutor_reviews(tutor_id):
     require_role("student")
@@ -734,7 +818,5 @@ def tutor_reviews(tutor_id):
             return [dict(row) for row in cur.fetchall()]
 
     finally:
-        conn.close()
+        release_connection(conn)
         
-
-

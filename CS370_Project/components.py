@@ -93,11 +93,12 @@ def sidebar(role, active):
     name = escape(str(st.session_state.get("full_name", "")))
 
     links = {
-        "student": [("Overview", "student_dashboard"), ("Find a Tutor", "find_tutors")],
+        "student": [("Overview", "student_dashboard"), ("Find a Tutor", "find_tutors"),("Calendar","student_calendar")],
         "tutor": [
             ("Overview", "tutor_dashboard"),
             ("Publish Courses", "publish_courses"),
             ("Student Requests", "student_requests"),
+            ("Calendar","tutor_calendar")
         ],
     }
 
