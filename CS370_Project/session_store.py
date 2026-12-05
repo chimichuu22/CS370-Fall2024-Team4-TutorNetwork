@@ -182,7 +182,7 @@ def requests():
 def accepted_sessions():
     return [
         item for item in requests()
-        if item.get("status") == "accepted"
+        if item.get("status").lower() == "accepted"
     ]
 
 
@@ -482,6 +482,54 @@ def decide(request_id, status, meeting_type=None, meeting_details=None):
     finally:
         release_connection(conn)
 
+
+
+def cancel_session(request_id):
+
+    role = st.session_state.get("role")
+
+    if role == "student":
+        user_id = require_role("student")
+        ownership_condition = "sr.student_id = %s"
+
+    elif role == "tutor":
+        user_id = require_role("tutor")
+        ownership_condition = "a.tutor_id = %s"
+
+    else:
+        return False, "Access denied."
+
+    conn = get_connection()
+
+    try:
+        with conn.cursor() as cur:
+
+            cur.execute(f"""
+                UPDATE session_request AS sr
+                SET status = 'Cancelled'
+
+                FROM availability AS a
+
+                WHERE sr.availability_id = a.availability_id
+                  AND sr.request_id = %s
+                  AND {ownership_condition}
+                  AND sr.status IN ('Pending', 'Accepted')
+            """, (request_id, user_id))
+
+            if cur.rowcount == 0:
+                conn.rollback()
+                return False, "Session could not be cancelled."
+
+        conn.commit()
+        return True, "Session cancelled successfully."
+
+    except Exception as error:
+        conn.rollback()
+        print("Cancel session error:", error)
+        return False, "Unable to cancel session."
+
+    finally:
+        release_connection(conn)
 
 
 def complete_session(request_id):

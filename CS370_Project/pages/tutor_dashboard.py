@@ -17,6 +17,7 @@ from auth import require_role
 from session_store import (
     requests,
     complete_session,
+    cancel_session,
     tutor_feedback,
     slots
 )
@@ -72,6 +73,22 @@ published_slots = slots()
 
 now = datetime.now()
 
+
+def show_cancel_button(item, label):
+
+    if st.button(
+        label,
+        key=f"cancel_{item['id']}",
+        type="secondary"
+    ):
+
+        success, message = cancel_session(item["id"])
+
+        if success:
+            st.success(message)
+            st.rerun()
+        else:
+            st.error(message)
 
 
 
@@ -192,10 +209,18 @@ with tab1:
 
     for item in upcoming:
 
-        session_card(
-            item,
-            person="student"
-        )
+        session_card(item, person="student")
+
+        meeting_type = item.get("meeting_type")
+        meeting_details = item.get("meeting_details")
+
+        if meeting_type == "zoom" and meeting_details:
+            st.markdown(f"**Zoom Link:** [Join Meeting]({meeting_details})")
+
+        elif meeting_type == "in_person" and meeting_details:
+            st.write(f"**Location:** {meeting_details}")
+
+        show_cancel_button(item, "Cancel session")
 
 
 with tab2:
@@ -212,6 +237,7 @@ with tab2:
             item,
             person="student"
         )
+        show_cancel_button(item, "Cancel session")
 
     if pending:
 

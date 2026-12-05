@@ -16,7 +16,8 @@ from auth import require_role
 from session_store import (
     requests,
     completed_sessions,
-    submit_feedback
+    cancel_session,
+    submit_feedback,
 )
 
 
@@ -199,6 +200,22 @@ def show_feedback(item):
                 )
 
 
+def show_cancel_button(item, label):
+
+    if st.button(
+        label,
+        key=f"cancel_{item['id']}",
+        type="secondary"
+    ):
+
+        success, message = cancel_session(item["id"])
+
+        if success:
+            st.success(message)
+            st.rerun()
+        else:
+            st.error(message)
+
 
 page_header(
     f"Welcome back, {full_name}!",
@@ -293,6 +310,7 @@ with tab1:
     for item in upcoming:
 
         session_card(item, person="tutor")
+        show_cancel_button(item, "Cancel session")
 
         st.subheader("Meeting Information")
 
@@ -340,6 +358,8 @@ with tab2:
     for item in pending:
 
         session_card(item, person="tutor")
+
+        show_cancel_button(item, "Cancel session")
 
 
 #past sessions

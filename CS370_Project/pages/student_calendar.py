@@ -35,12 +35,12 @@ events = []
 
 for item in accepted:
     start = datetime.combine(
-        item["session_date"],
-        item["start_time"]
+        item["Date"],
+        item["time"]
     )
 
     end = datetime.combine(
-        item["session_date"],
+        item["Date"],
         item["end_time"]
     )
 
