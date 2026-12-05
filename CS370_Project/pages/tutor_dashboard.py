@@ -23,10 +23,6 @@ from session_store import (
 )
 
 
-# =====================================
-# PAGE CONFIGURATION
-# =====================================
-
 st.set_page_config(
     page_title="TutorHub | Tutor Dashboard",
     page_icon="🎓",
@@ -74,23 +70,33 @@ published_slots = slots()
 now = datetime.now()
 
 
+@st.dialog("Confirm Cancellation")
+def confirm_cancel(item):
+
+    st.write("Are you sure you want to cancel this session?")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        if st.button("Keep Session", use_container_width=True):
+            st.rerun()
+
+    with col2:
+        if st.button("Yes, Cancel", type="primary", use_container_width=True):
+
+            success, message = cancel_session(item["id"])
+
+            if success:
+                st.success(message)
+                st.rerun()
+            else:
+                st.error(message)
+
+
 def show_cancel_button(item, label):
 
-    if st.button(
-        label,
-        key=f"cancel_{item['id']}",
-        type="secondary"
-    ):
-
-        success, message = cancel_session(item["id"])
-
-        if success:
-            st.success(message)
-            st.rerun()
-        else:
-            st.error(message)
-
-
+    if st.button(label, key=f"cancel_{item['id']}", type="secondary"):
+        confirm_cancel(item)
 
 upcoming = [
     item for item in all_requests
@@ -211,16 +217,40 @@ with tab1:
 
         session_card(item, person="student")
 
+        st.subheader("Meeting Information")
+
         meeting_type = item.get("meeting_type")
         meeting_details = item.get("meeting_details")
 
-        if meeting_type == "zoom" and meeting_details:
-            st.markdown(f"**Zoom Link:** [Join Meeting]({meeting_details})")
+        if meeting_type and meeting_details:
 
-        elif meeting_type == "in_person" and meeting_details:
-            st.write(f"**Location:** {meeting_details}")
+            if meeting_type == "zoom":
 
+                st.write("Meeting Type: Zoom")
+
+                st.link_button(
+                    "Join Zoom Meeting",
+                    meeting_details
+                )
+
+            else:
+
+                st.write("Meeting Type: In-Person")
+
+                st.write(
+                    "Location:",
+                    meeting_details
+                )
+
+        else:
+
+            st.info(
+                "The tutor has not provided meeting information yet."
+            )
+        
         show_cancel_button(item, "Cancel session")
+
+        st.divider()
 
 
 with tab2:

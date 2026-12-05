@@ -21,10 +21,6 @@ from session_store import (
 )
 
 
-# =====================================
-# PAGE CONFIGURATION
-# =====================================
-
 st.set_page_config(
     page_title="TutorHub | Student Dashboard",
     page_icon="🎓",
@@ -35,25 +31,15 @@ st.set_page_config(
 apply_style()
 
 
-# =====================================
-# AUTHENTICATION
-# =====================================
 
 student_id = require_role("student")
 
 full_name = st.session_state["full_name"]
 
 
-# =====================================
-# SIDEBAR
-# =====================================
-
 sidebar("student", "student_dashboard")
 
 
-# =====================================
-# LOAD SESSION DATA
-# =====================================
 
 all_requests = requests()
 completed = completed_sessions()
@@ -104,10 +90,6 @@ past.sort(
     reverse=True
 )
 
-
-# =====================================
-# FEEDBACK FUNCTION
-# =====================================
 
 def show_feedback(item):
 
@@ -200,21 +182,34 @@ def show_feedback(item):
                 )
 
 
+@st.dialog("Confirm Cancellation")
+def confirm_cancel(item):
+
+    st.write("Are you sure you want to cancel this session?")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        if st.button("Keep Session", use_container_width=True):
+            st.rerun()
+
+    with col2:
+        if st.button("Yes, Cancel", type="primary", use_container_width=True):
+
+            success, message = cancel_session(item["id"])
+
+            if success:
+                st.success(message)
+                st.rerun()
+            else:
+                st.error(message)
+
+
 def show_cancel_button(item, label):
 
-    if st.button(
-        label,
-        key=f"cancel_{item['id']}",
-        type="secondary"
-    ):
+    if st.button(label, key=f"cancel_{item['id']}", type="secondary"):
+        confirm_cancel(item)
 
-        success, message = cancel_session(item["id"])
-
-        if success:
-            st.success(message)
-            st.rerun()
-        else:
-            st.error(message)
 
 
 page_header(
@@ -310,7 +305,6 @@ with tab1:
     for item in upcoming:
 
         session_card(item, person="tutor")
-        show_cancel_button(item, "Cancel session")
 
         st.subheader("Meeting Information")
 
@@ -342,6 +336,8 @@ with tab1:
             st.info(
                 "The tutor has not provided meeting information yet."
             )
+
+        show_cancel_button(item, "Cancel session")
 
         st.divider()
 
