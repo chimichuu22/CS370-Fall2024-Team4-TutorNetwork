@@ -2,11 +2,7 @@ from html import escape
 import streamlit as st
 from auth import logout_user
 
-# =====================================
-# SETTINGS AND SUPPORT
-# =====================================
-
-
+#the support and settings
 @st.dialog("Settings & Support")
 def show_settings():
 
@@ -83,10 +79,6 @@ def show_settings():
         st.rerun()
 
 
-# =====================================
-# SHARED SIDEBAR
-# =====================================
-
 
 def sidebar(role, active):
 
@@ -162,10 +154,6 @@ def sidebar(role, active):
             logout_user()
 
 
-# =====================================
-# SHARED PAGE HEADER
-# =====================================
-
 
 def page_header(title, description, role):
 
@@ -182,9 +170,6 @@ def page_header(title, description, role):
     """)
 
 
-# =====================================
-# SHARED SESSION CARD
-# =====================================
 
 
 def session_card(item, person="student"):
@@ -238,10 +223,6 @@ def session_card(item, person="student"):
     </div>
     """)
 
-
-# =====================================
-# SHARED EMPTY STATE
-# =====================================
 
 
 def empty_state(message):

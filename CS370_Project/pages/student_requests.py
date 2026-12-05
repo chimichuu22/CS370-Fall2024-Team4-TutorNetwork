@@ -14,10 +14,6 @@ from session_store import requests, decide
 from auth import require_role
 
 
-# =====================================
-# PAGE CONFIGURATION
-# =====================================
-
 st.set_page_config(
     page_title="TutorHub | Student Requests",
     page_icon="🎓",
@@ -28,16 +24,9 @@ st.set_page_config(
 apply_style()
 
 
-# =====================================
-# AUTHENTICATION
-# =====================================
 
 tutor_id = require_role("tutor")
 
-
-# =====================================
-# SIDEBAR AND HEADER
-# =====================================
 
 sidebar("tutor", "student_requests")
 
@@ -49,9 +38,6 @@ page_header(
 )
 
 
-# =====================================
-# LOAD DATABASE RECORDS
-# =====================================
 
 all_requests = requests()
 
@@ -75,21 +61,12 @@ completed = [
     if item["status"] == "Completed"
 ]
 
-
-# =====================================
-# SUCCESS NOTIFICATION
-# =====================================
-
 if "decision_message" in st.session_state:
 
     st.success(
         st.session_state.pop("decision_message")
     )
 
-
-# =====================================
-# REQUEST STATISTICS
-# =====================================
 
 st.subheader("Request Overview")
 
@@ -127,10 +104,6 @@ with col4:
 st.divider()
 
 
-# =====================================
-# REQUEST MANAGEMENT
-# =====================================
-
 st.header("Manage Requests")
 
 st.caption(
@@ -150,9 +123,6 @@ tab1, tab2, tab3, tab4 = st.tabs([
 ])
 
 
-# =====================================
-# UPDATE REQUEST STATUS
-# =====================================
 
 def update_request(request_id, status):
 
@@ -177,9 +147,6 @@ def update_request(request_id, status):
         )
 
 
-# =====================================
-# PENDING REQUESTS
-# =====================================
 
 with tab1:
 
@@ -202,11 +169,11 @@ with tab1:
             if item.get("message"):
 
                 st.caption("STUDENT MESSAGE")
-
                 st.write(item["message"])
 
             col1, col2 = st.columns(2)
 
+            # ACCEPT REQUEST
             with col1:
 
                 if st.button(
@@ -217,11 +184,10 @@ with tab1:
                     icon=":material/check_circle:"
                 ):
 
-                    update_request(
-                        item["id"],
-                        "Accepted"
-                    )
+                    st.session_state["accepting_request_id"] = item["id"]
+                    st.rerun()
 
+            # DECLINE REQUEST
             with col2:
 
                 if st.button(
@@ -236,6 +202,97 @@ with tab1:
                         "Declined"
                     )
 
+            # DISPLAY MEETING INFORMATION FIELDS
+            if st.session_state.get("accepting_request_id") == item["id"]:
+
+                st.divider()
+
+                st.subheader("Tutoring Meeting Details")
+
+                meeting_type = st.radio(
+                    "Choose meeting type:",
+                    ["Zoom", "In-Person"],
+                    key=f"meeting_type_{item['id']}"
+                )
+
+                if meeting_type == "Zoom":
+
+                    meeting_details = st.text_input(
+                        "Enter Zoom link:",
+                        placeholder="https://zoom.us/j/...",
+                        key=f"meeting_details_{item['id']}"
+                    )
+
+                else:
+
+                    meeting_details = st.text_input(
+                        "Enter meeting location:",
+                        placeholder="Library second floor room 100",
+                        key=f"meeting_details_{item['id']}"
+                    )
+
+                col1, col2 = st.columns(2)
+
+                #confirms acceptance
+                with col1:
+
+                    if st.button(
+                        "Confirm Acceptance",
+                        key=f"confirm_{item['id']}",
+                        type="primary",
+                        use_container_width=True
+                    ):
+
+                        if meeting_details.strip():
+
+                            success = decide(
+                                item["id"],
+                                "Accepted",
+                                meeting_type.lower().replace("-", "_"),
+                                meeting_details
+                            )
+
+                            if success:
+
+                                st.session_state.pop(
+                                    "accepting_request_id",
+                                    None
+                                )
+
+                                st.session_state["decision_message"] = (
+                                    "Request accepted and meeting information saved!"
+                                )
+
+                                st.rerun()
+
+                            else:
+
+                                st.error(
+                                    "Unable to accept this request. "
+                                    "Please try again."
+                                )
+
+                        else:
+
+                            st.warning(
+                                "Please enter meeting information."
+                            )
+
+                # CANCEL ACCEPTANCE
+                with col2:
+
+                    if st.button(
+                        "Cancel",
+                        key=f"cancel_{item['id']}",
+                        use_container_width=True
+                    ):
+
+                        st.session_state.pop(
+                            "accepting_request_id",
+                            None
+                        )
+
+                        st.rerun()
 
 # =====================================
 # ACCEPTED REQUESTS
@@ -257,9 +314,6 @@ with tab2:
         )
 
 
-# =====================================
-# DECLINED REQUESTS
-# =====================================
 
 with tab3:
 
@@ -277,9 +331,6 @@ with tab3:
         )
 
 
-# =====================================
-# COMPLETED REQUESTS
-# =====================================
 
 with tab4:
 
@@ -297,9 +348,6 @@ with tab4:
         )
 
 
-# =====================================
-# DASHBOARD NAVIGATION
-# =====================================
 
 st.divider()
 
@@ -313,9 +361,6 @@ if st.button(
     )
 
 
-# =====================================
-# FOOTER
-# =====================================
 
 st.html("""
 <div style="

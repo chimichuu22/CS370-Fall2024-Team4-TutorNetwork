@@ -229,7 +229,7 @@ def login_user(email, password, expected_role=None):
         if expected_role is not None and role != expected_role:
             return False, f"Please use the {role} login page."
 
-        save_refresh_cookie(data["refresh_token"])
+        
 
         st.session_state["authenticated"] = True
         st.session_state["user_id"] = user_id
@@ -239,6 +239,8 @@ def login_user(email, password, expected_role=None):
         st.session_state["access_token"] = data["access_token"]
         st.session_state["refresh_token"] = data["refresh_token"]
 
+        save_refresh_cookie(data["refresh_token"])
+
         return True, "Login successful!"
 
     except Exception:
@@ -246,9 +248,9 @@ def login_user(email, password, expected_role=None):
 
 
 # Role-Based Access Control
-
 def require_role(expected_role):
 
+    # Restore the session if the user is not authenticated.
     if not st.session_state.get("authenticated", False):
         restore_session()
 
@@ -260,10 +262,11 @@ def require_role(expected_role):
 
         st.stop()
 
-    # Get the access token after authentication.
-    token = st.session_state.get("access_token")
+    # Use the authenticated user's stored information.
+    user_id = st.session_state.get("user_id")
+    role = st.session_state.get("role")
 
-    if not token:
+    if not user_id or not role:
         clear()
         st.warning("Session expired. Please log in again.")
 
@@ -272,83 +275,13 @@ def require_role(expected_role):
 
         st.stop()
 
-    url = st.secrets["supabase"]["url"].strip().rstrip("/")
-    key = st.secrets["supabase"]["key"].strip()
-
-    try:
-        response = requests.get(
-            f"{url}/auth/v1/user",
-            headers={
-                "apikey": key,
-                "Authorization": f"Bearer {token}"
-            },
-            timeout=10
-        )
-
-        # Try restoring the session if the access token expired.
-        if response.status_code in (401, 403):
-            if not refresh_session(st.session_state.get("refresh_token")):
-                clear()
-                st.warning("Session expired. Please log in again.")
-
-                if st.button("Home", use_container_width=True):
-                    st.switch_page("app.py")
-                st.stop()
-
-            token = st.session_state["access_token"]
-
-            response = requests.get(
-                f"{url}/auth/v1/user",
-                headers={"apikey": key, "Authorization": f"Bearer {token}"},
-                timeout=10,
-            )
-
-            if not response.ok:
-                st.error("Unable to validate your session.")
-                st.stop()
-
-        auth_id = response.json()["id"]
-
-        conn = get_connection()
-
-        try:
-            with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT user_id, full_name, email, role
-                    FROM public.users
-                    WHERE auth_id = %s
-                """, (auth_id,))
-
-                user = cur.fetchone()
-
-        finally:
-            release_connection(conn)
-
-        if user is None:
-            clear()
-            st.error("User profile not found.")
-            st.stop()
-
-        user_id, full_name, email, role = user
-
-        if role != expected_role:
-            st.error("Access denied.")
-            st.stop()
-
-        st.session_state["user_id"] = user_id
-        st.session_state["full_name"] = full_name
-        st.session_state["email"] = email
-        st.session_state["role"] = role
-
-        return user_id
-
-    except requests.RequestException:
-        st.error("Unable to validate your session. Please try again.")
+    if role != expected_role:
+        st.error("Access denied.")
         st.stop()
 
-    except Exception:
-        st.error("Unable to validate your session.")
-        st.stop()
+    return user_id
+
+        
 
 # Logout
 def logout_user():

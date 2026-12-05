@@ -14,9 +14,6 @@ from session_store import publish, slots
 from auth import require_role
 
 
-# =====================================
-# PAGE CONFIGURATION
-# =====================================
 
 st.set_page_config(
     page_title="TutorHub | Publish Courses",
@@ -28,18 +25,12 @@ st.set_page_config(
 apply_style()
 
 
-# =====================================
-# AUTHENTICATION
-# =====================================
 
 tutor_id = require_role("tutor")
 
 tutor_name = st.session_state["full_name"]
 
 
-# =====================================
-# SIDEBAR AND HEADER
-# =====================================
 
 sidebar("tutor", "publish_courses")
 
@@ -51,9 +42,6 @@ page_header(
 )
 
 
-# =====================================
-# PAGE LAYOUT
-# =====================================
 
 left, right = st.columns(
     [1, 1.2],
@@ -61,9 +49,6 @@ left, right = st.columns(
 )
 
 
-# =====================================
-# PUBLISH COURSE FORM
-# =====================================
 
 with left:
 
@@ -119,10 +104,8 @@ with left:
         )
 
 
-    # =================================
-    # SUBMIT TO DATABASE
-    # =================================
-
+ 
+#submits to database
     if submitted:
 
         if not course.strip():
@@ -153,10 +136,6 @@ with left:
 
                 st.warning(message)
 
-
-# =====================================
-# LOAD PUBLISHED COURSES
-# =====================================
 
 published = slots()
 
@@ -190,10 +169,6 @@ past_slots = [
     ) < now
 ]
 
-
-# =====================================
-# PUBLISHED COURSE CARD
-# =====================================
 
 def show_course(slot, upcoming=True):
 
@@ -258,9 +233,6 @@ def show_course(slot, upcoming=True):
         st.write(f"**{time_text}**")
 
 
-# =====================================
-# PUBLISHED COURSES SECTION
-# =====================================
 
 with right:
 
@@ -290,10 +262,6 @@ with right:
         )
 
 
-    # =================================
-    # AVAILABILITY TABS
-    # =================================
-
     tab1, tab2 = st.tabs([
 
         f"Upcoming ({len(upcoming_slots)})",
@@ -301,11 +269,6 @@ with right:
         f"Past ({len(past_slots)})"
 
     ])
-
-
-    # =================================
-    # UPCOMING AVAILABILITY
-    # =================================
 
     with tab1:
 
@@ -324,10 +287,6 @@ with right:
             )
 
 
-    # =================================
-    # PAST AVAILABILITY
-    # =================================
-
     with tab2:
 
         if not past_slots:
@@ -343,10 +302,6 @@ with right:
                 upcoming=False
             )
 
-
-# =====================================
-# FOOTER
-# =====================================
 
 st.divider()
 

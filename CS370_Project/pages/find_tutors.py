@@ -20,10 +20,6 @@ from session_store import (
 from auth import require_role
 
 
-# =====================================
-# PAGE CONFIGURATION
-# =====================================
-
 st.set_page_config(
     page_title="TutorHub | Find a Tutor",
     page_icon="🎓",
@@ -34,18 +30,10 @@ st.set_page_config(
 apply_style()
 
 
-# =====================================
-# AUTHENTICATION
-# =====================================
-
 student_id = require_role("student")
 
 student_name = st.session_state["full_name"]
 
-
-# =====================================
-# SIDEBAR AND HEADER
-# =====================================
 
 sidebar("student", "find_tutors")
 
@@ -57,18 +45,12 @@ page_header(
 )
 
 
-# =====================================
-# SESSION STATE
-# =====================================
 
 if "selected_tutor" not in st.session_state:
 
     st.session_state.selected_tutor = None
 
 
-# =====================================
-# LOAD DATABASE RECORDS
-# =====================================
 
 available_slots = slots()
 
@@ -82,9 +64,6 @@ ratings_by_tutor = {
 }
 
 
-# =====================================
-# HELPER FUNCTIONS
-# =====================================
 
 def get_active_request(slot_id):
 
@@ -122,9 +101,6 @@ def show_rating(tutor_id):
         st.caption("New tutor · No reviews yet")
 
 
-# =====================================
-# SELECTED TUTOR
-# =====================================
 
 selected = next(
     (
@@ -136,10 +112,6 @@ selected = next(
     None
 )
 
-
-# =====================================
-# TUTOR PROFILE VIEW
-# =====================================
 
 if selected:
 
@@ -163,10 +135,7 @@ if selected:
     )
 
 
-    # =================================
-    # TUTOR INFORMATION
-    # =================================
-
+  
     with left:
 
         with st.container(border=True):
@@ -204,10 +173,6 @@ if selected:
                     selected["qualifications"]
                 )
 
-
-        # =================================
-        # STUDENT REVIEWS
-        # =================================
 
         st.subheader("Student Reviews")
 
@@ -253,10 +218,6 @@ if selected:
                 "any reviews yet."
             )
 
-
-    # =================================
-    # SESSION BOOKING
-    # =================================
 
     with right:
 
@@ -351,10 +312,6 @@ if selected:
                         st.warning(message)
 
 
-# =====================================
-# SEARCH PAGE
-# =====================================
-
 else:
 
     st.subheader("Search tutors")
@@ -388,9 +345,6 @@ else:
             )
 
 
-    # =================================
-    # FILTER RESULTS
-    # =================================
 
     search_text = (
         search.lower().replace(" ", "")
@@ -421,10 +375,6 @@ else:
     ]
 
 
-    # =================================
-    # SEARCH RESULTS
-    # =================================
-
     st.subheader("Available Tutors")
 
     st.caption(
@@ -439,10 +389,6 @@ else:
             "Try changing your search filters."
         )
 
-
-    # =================================
-    # TUTOR RESULT CARDS
-    # =================================
 
     for tutor in filtered_tutors:
 
@@ -530,10 +476,6 @@ else:
 
                     st.rerun()
 
-
-# =====================================
-# FOOTER
-# =====================================
 
 st.divider()
 

@@ -36,25 +36,14 @@ st.set_page_config(
 apply_style()
 
 
-# =====================================
-# AUTHENTICATION
-# =====================================
-
+#used for authetnication 
 tutor_id = require_role("tutor")
 
 full_name = st.session_state["full_name"]
 
 
-# =====================================
-# SIDEBAR
-# =====================================
-
 sidebar("tutor", "tutor_dashboard")
 
-
-# =====================================
-# WELCOME BANNER
-# =====================================
 
 page_header(
     f"Welcome back, {full_name}!",
@@ -73,59 +62,8 @@ if st.button(
 
 st.divider()
 
-st.subheader("Tutoring Meeting Details")
 
-meeting_type = st.radio(
-    "Choose meeting type:",
-    ["Zoom", "In-Person"]
-)
-
-if meeting_type == "Zoom":
-    meeting_details = st.text_input(
-        "Enter Zoom link:",
-        placeholder="https://zoom.us/j/..."
-    )
-else:
-    meeting_details = st.text_input(
-        "Enter meeting location:",
-        placeholder="Library second floor room 100"
-    )
-
-# =====================================
-# tutor meeting info
-# =====================================
-if st.button("Save Meeting Information"):
-
-    if meeting_details.strip():
-
-        conn = get_connection()
-
-        try:
-            with conn.cursor() as cur:
-                cur.execute("""
-                    INSERT INTO tutoring_meeting
-                    (tutor_id, meeting_type, meeting_details)
-                    VALUES (%s, %s, %s)
-                """, (
-                    tutor_id,
-                    meeting_type.lower().replace("-", "_"),
-                    meeting_details
-                ))
-
-            conn.commit()
-            st.success("Meeting information saved!")
-
-        finally:
-            release_connection(conn)
-
-    else:
-        st.warning("Please enter meeting information.")
-
-
-# =====================================
-# LOAD DATABASE INFORMATION
-# =====================================
-
+#loading the database
 all_requests = requests()
 
 all_feedback = tutor_feedback()
@@ -135,9 +73,7 @@ published_slots = slots()
 now = datetime.now()
 
 
-# =====================================
-# FILTER SESSIONS
-# =====================================
+
 
 upcoming = [
     item for item in all_requests
@@ -181,9 +117,6 @@ past.sort(
 )
 
 
-# =====================================
-# SUCCESS NOTIFICATION
-# =====================================
 
 if "completion_message" in st.session_state:
 
@@ -191,10 +124,6 @@ if "completion_message" in st.session_state:
         st.session_state.pop("completion_message")
     )
 
-
-# =====================================
-# DASHBOARD STATISTICS
-# =====================================
 
 st.subheader("Your tutoring overview")
 
@@ -232,9 +161,6 @@ with col4:
 st.divider()
 
 
-# =====================================
-# SESSION MANAGEMENT
-# =====================================
 
 st.header("My Sessions")
 
@@ -255,10 +181,6 @@ tab1, tab2, tab3, tab4 = st.tabs([
 ])
 
 
-# =====================================
-# UPCOMING SESSIONS
-# =====================================
-
 with tab1:
 
     if not upcoming:
@@ -275,10 +197,6 @@ with tab1:
             person="student"
         )
 
-
-# =====================================
-# PENDING REQUESTS
-# =====================================
 
 with tab2:
 
@@ -308,9 +226,6 @@ with tab2:
             )
 
 
-# =====================================
-# PAST SESSIONS
-# =====================================
 
 with tab3:
 
@@ -408,9 +323,6 @@ with tab3:
                     )
 
 
-# =====================================
-# DECLINED REQUESTS
-# =====================================
 
 with tab4:
 
@@ -428,9 +340,6 @@ with tab4:
         )
 
 
-# =====================================
-# FOOTER
-# =====================================
 
 st.divider()
 

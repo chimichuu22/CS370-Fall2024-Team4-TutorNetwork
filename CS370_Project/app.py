@@ -216,10 +216,8 @@ st.html("""
 """)
 
 
-# =====================================
-# BRAND HEADER
-# =====================================
 
+#brand header
 st.html("""
 <div class="brand-bar">
 
@@ -235,17 +233,12 @@ st.html("""
 """)
 
 
-# =====================================
-# MAIN LANDING PAGE
-# =====================================
 
+#main landing page
 left, right = st.columns([1.15, 1], gap="large")
 
 
-# =====================================
-# LEFT PANEL
-# =====================================
-
+#left panel
 with left:
 
     st.html("""
@@ -319,10 +312,7 @@ with left:
     """)
 
 
-# =====================================
-# RIGHT PANEL - LOGIN
-# =====================================
-
+#right panel - login
 with right:
 
     with st.container(border=True):
@@ -394,9 +384,6 @@ with right:
             st.switch_page("pages/tutor_reg.py")
 
 
-# =====================================
-# FOOTER
-# =====================================
 
 st.divider()
 

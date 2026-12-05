@@ -5,9 +5,6 @@ from pages.style import apply_style
 from auth import register_user
 
 
-# =====================================
-# PAGE CONFIGURATION
-# =====================================
 
 st.set_page_config(
     page_title="TutorHub | Student Registration",
@@ -19,9 +16,6 @@ st.set_page_config(
 apply_style()
 
 
-# =====================================
-# REGISTRATION PAGE CSS
-# =====================================
 
 st.html("""
 <style>
@@ -105,9 +99,6 @@ st.html("""
 """)
 
 
-# =====================================
-# BRAND HEADER
-# =====================================
 
 st.html("""
 <div class="registration-brand">
@@ -125,19 +116,12 @@ if st.button(
 st.divider()
 
 
-# =====================================
-# MAIN LAYOUT
-# =====================================
-
 left, right = st.columns(
     [1, 1],
     gap="large"
 )
 
 
-# =====================================
-# LEFT WELCOME PANEL
-# =====================================
 
 with left:
 
@@ -188,10 +172,6 @@ with left:
     """)
 
 
-# =====================================
-# RIGHT REGISTRATION FORM
-# =====================================
-
 with right:
 
     with st.container(border=True):
@@ -239,10 +219,6 @@ with right:
             )
 
 
-        # =================================
-        # REGISTRATION VALIDATION
-        # =================================
-
         if submitted:
 
             if not full_name.strip() or not email.strip():
@@ -285,10 +261,7 @@ with right:
                     st.error(message)
 
 
-        # =================================
-        # EXISTING ACCOUNT
-        # =================================
-
+  
         st.divider()
 
         st.caption("Already have an account?")
@@ -311,10 +284,6 @@ with right:
 
             st.switch_page("pages/tutor_reg.py")
 
-
-# =====================================
-# FOOTER
-# =====================================
 
 st.divider()
 

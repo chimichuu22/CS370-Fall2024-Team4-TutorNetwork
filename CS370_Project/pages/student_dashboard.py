@@ -16,8 +16,7 @@ from auth import require_role
 from session_store import (
     requests,
     completed_sessions,
-    submit_feedback,
-    get_tutor_meeting
+    submit_feedback
 )
 
 
@@ -200,9 +199,6 @@ def show_feedback(item):
                 )
 
 
-# =====================================
-# WELCOME BANNER
-# =====================================
 
 page_header(
     f"Welcome back, {full_name}!",
@@ -228,10 +224,7 @@ if "feedback_success" in st.session_state:
     )
 
 
-# =====================================
-# DASHBOARD STATISTICS
-# =====================================
-
+#dashboard stats
 st.subheader("Your learning overview")
 
 col1, col2, col3, col4 = st.columns(4)
@@ -267,11 +260,7 @@ with col4:
 
 st.divider()
 
-
-# =====================================
-# SESSION MANAGEMENT
-# =====================================
-
+#manage sessions
 st.header("My Sessions")
 
 st.caption(
@@ -290,10 +279,8 @@ tab1, tab2, tab3, tab4 = st.tabs([
 
 ])
 
-# =====================================
-# UPCOMING SESSIONS
-# =====================================
 
+#for upcoming sessions
 with tab1:
 
     if not upcoming:
@@ -307,19 +294,20 @@ with tab1:
 
         session_card(item, person="tutor")
 
-        meeting = get_tutor_meeting(item["tutor_id"])
+        st.subheader("Meeting Information")
 
-        if meeting:
+        meeting_type = item.get("meeting_type")
+        meeting_details = item.get("meeting_details")
 
-            st.subheader("Meeting Information")
+        if meeting_type and meeting_details:
 
-            if meeting["meeting_type"] == "zoom":
+            if meeting_type == "zoom":
 
                 st.write("Meeting Type: Zoom")
 
                 st.link_button(
                     "Join Zoom Meeting",
-                    meeting["meeting_details"]
+                    meeting_details
                 )
 
             else:
@@ -328,52 +316,7 @@ with tab1:
 
                 st.write(
                     "Location:",
-                    meeting["meeting_details"]
-                )
-
-        else:
-
-            st.info(
-                "The tutor has not provided meeting information yet."
-            )
-
-        st.divider()
-
-with tab1:
-
-    if not upcoming:
-
-        empty_state(
-            "No upcoming sessions. "
-            "Find a tutor and schedule your next session."
-        )
-
-    for item in upcoming:
-
-        session_card(item, person="tutor")
-
-        meeting = get_tutor_meeting(item["tutor_id"])
-
-        if meeting:
-
-            st.subheader("Meeting Information")
-
-            if meeting["meeting_type"] == "zoom":
-
-                st.write("Meeting Type: Zoom")
-
-                st.link_button(
-                    "Join Zoom Meeting",
-                    meeting["meeting_details"]
-                )
-
-            else:
-
-                st.write("Meeting Type: In-Person")
-
-                st.write(
-                    "Location:",
-                    meeting["meeting_details"]
+                    meeting_details
                 )
 
         else:
@@ -385,10 +328,7 @@ with tab1:
         st.divider()
 
 
-# =====================================
-# PENDING REQUESTS
-# =====================================
-
+#when request is pending
 with tab2:
 
     if not pending:
@@ -402,10 +342,7 @@ with tab2:
         session_card(item, person="tutor")
 
 
-# =====================================
-# PAST SESSIONS
-# =====================================
-
+#past sessions
 with tab3:
 
     if not past:
@@ -421,10 +358,8 @@ with tab3:
         show_feedback(item)
 
 
-# =====================================
-# DECLINED REQUESTS
-# =====================================
 
+#when request has been declined
 with tab4:
 
     if not declined:
@@ -436,11 +371,6 @@ with tab4:
     for item in declined:
 
         session_card(item, person="tutor")
-
-
-# =====================================
-# FOOTER
-# =====================================
 
 st.divider()
 

@@ -92,10 +92,8 @@ def slots():
         st.stop()
 
 
-# --------------------------------------------------
-# GET USER-SPECIFIC REQUESTS
-# --------------------------------------------------
 
+# gets user-specific requests
 def requests():
     role = st.session_state.get("role")
 
@@ -132,7 +130,9 @@ def requests():
                     c.course_code AS course,
                     a.available_date AS "Date",
                     a.start_time AS time,
-                    a.end_time
+                    a.end_time,
+                    tm.meeting_type,
+                    tm.meeting_details
 
                 FROM session_request sr
 
@@ -153,6 +153,9 @@ def requests():
 
                 JOIN course c
                     ON a.course_id = c.course_id
+
+                LEFT JOIN tutoring_meeting tm
+                    ON tm.request_id = sr.request_id
 
                 WHERE {condition}
 
@@ -176,11 +179,15 @@ def requests():
     finally:
         release_connection(conn)
 
+def accepted_sessions():
+    return [
+        item for item in requests()
+        if item.get("status") == "accepted"
+    ]
 
-# --------------------------------------------------
-# PUBLISH COURSES AND AVAILABILITY
-# --------------------------------------------------
 
+
+# will publish the courses
 def publish(name, course, date, time, description):
     tutor_id = require_role("tutor")
 
@@ -321,9 +328,6 @@ def publish(name, course, date, time, description):
         release_connection(conn)
 
 
-# --------------------------------------------------
-# SUBMIT STUDENT REQUEST
-# --------------------------------------------------
 
 def submit(slot, student_name=None):
     student_id = require_role("student")
@@ -407,28 +411,34 @@ def submit(slot, student_name=None):
         release_connection(conn)
 
 
-# --------------------------------------------------
-# ACCEPT OR DECLINE STUDENT REQUEST
-# --------------------------------------------------
 
-def decide(request_id, status):
+#accepts or decline student request
+def decide(request_id, status, meeting_type=None, meeting_details=None):
+
     tutor_id = require_role("tutor")
 
     if status not in ("Accepted", "Declined"):
         return False
+
+    # Meeting information is required when accepting.
+    if status == "Accepted":
+
+        if meeting_type not in ("zoom", "in_person"):
+            return False
+
+        if not meeting_details or not meeting_details.strip():
+            return False
 
     conn = get_connection()
 
     try:
         with conn.cursor() as cur:
 
-            # Tutor can only modify their own requests
+            # Verify tutor ownership and update request status.
             cur.execute("""
                 UPDATE session_request AS sr
                 SET status = %s
-
                 FROM availability AS a
-
                 WHERE sr.availability_id = a.availability_id
                   AND sr.request_id = %s
                   AND a.tutor_id = %s
@@ -439,89 +449,38 @@ def decide(request_id, status):
                 tutor_id
             ))
 
-            updated = cur.rowcount
+            if cur.rowcount == 0:
+                conn.rollback()
+                return False
+
+            # Save meeting information for this specific request.
+            if status == "Accepted":
+
+                cur.execute("""
+                    INSERT INTO tutoring_meeting (
+                        request_id,
+                        tutor_id,
+                        meeting_type,
+                        meeting_details
+                    )
+                    VALUES (%s, %s, %s, %s)
+                """, (
+                    request_id,
+                    tutor_id,
+                    meeting_type,
+                    meeting_details.strip()
+                ))
 
         conn.commit()
-
-        return updated > 0
+        return True
 
     except Exception as error:
         conn.rollback()
         print("Decision error:", error)
-
         return False
 
     finally:
         release_connection(conn)
-
-
-
-
-def accepted_sessions():
-    role = st.session_state.get("role")
-
-    if role == "student":
-        user_id = require_role("student")
-        condition = "sr.student_id = %s"
-
-    elif role == "tutor":
-        user_id = require_role("tutor")
-        condition = "a.tutor_id = %s"
-
-    else:
-        st.error("Access denied.")
-        st.stop()
-
-    conn = get_connection()
-
-    try:
-        with conn.cursor(
-            cursor_factory=psycopg2.extras.RealDictCursor
-        ) as cur:
-
-            cur.execute(f"""
-                SELECT
-                    sr.request_id AS id,
-                    sr.student_id,
-                    a.tutor_id,
-                    c.course_code AS course,
-                    c.course_name AS subject,
-                    su.full_name AS student,
-                    tu.full_name AS tutor,
-                    a.available_date AS session_date,
-                    a.start_time,
-                    a.end_time,
-                    sr.status
-
-                FROM session_request sr
-
-                JOIN availability a
-                    ON sr.availability_id = a.availability_id
-
-                JOIN users su
-                    ON sr.student_id = su.user_id
-
-                JOIN users tu
-                    ON a.tutor_id = tu.user_id
-
-                JOIN course c
-                    ON a.course_id = c.course_id
-
-                WHERE sr.status = 'Accepted'
-                AND {condition}
-
-                ORDER BY a.available_date, a.start_time
-            """, (user_id,))
-
-            return [dict(row) for row in cur.fetchall()]
-
-    finally:
-        release_connection(conn)
-
-
-# --------------------------------------------------
-# MARK TUTORING SESSION AS COMPLETED
-# --------------------------------------------------
 
 
 
@@ -592,9 +551,6 @@ def complete_session(request_id):
         release_connection(conn)
         
 
-# ------------------------------------------
-# Completed sessions
-# ------------------------------------------
 
 def completed_sessions():
     student_id = require_role("student")
@@ -643,9 +599,7 @@ def completed_sessions():
     finally:
         release_connection(conn)
 
-# ------------------------------------------
-# Submit feedback after completed session
-# ------------------------------------------
+
 
 def submit_feedback(request_id, rating, comments):
     student_id = require_role("student")
@@ -701,9 +655,7 @@ def submit_feedback(request_id, rating, comments):
     finally:
         release_connection(conn)
 
-# ------------------------------------------
-# Retrieve feedback for tutor
-# ------------------------------------------
+
 
 def tutor_feedback():
     tutor_id = require_role("tutor")
@@ -743,9 +695,6 @@ def tutor_feedback():
     finally:
         release_connection(conn)
 
-# ------------------------------------------
-# Calculate tutor ratings
-# ------------------------------------------
 
 def tutor_ratings():
     require_role("student")
@@ -820,9 +769,7 @@ def tutor_reviews(tutor_id):
     finally:
         release_connection(conn)
 
-# ------------------------------------------
-# Retrieve tutor meeting information
-# ------------------------------------------
+
 
 def get_tutor_meeting(tutor_id):
     require_role("student")
