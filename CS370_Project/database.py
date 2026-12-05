@@ -27,3 +27,16 @@ def release_connection(conn):
             pass
 
         get_connection_pool().putconn(conn)
+
+#creating table for meetings
+def create_meeting_table(conn):
+    with conn.cursor() as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS tutoring_meeting (
+                meeting_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                tutor_id INTEGER REFERENCES tutor(user_id),
+                meeting_type VARCHAR(20) NOT NULL,
+                meeting_details TEXT NOT NULL
+            );
+        """)
+    conn.commit()

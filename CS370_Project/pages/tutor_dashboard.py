@@ -1,6 +1,7 @@
 
 import streamlit as st
 from datetime import datetime
+from database import get_connection, release_connection
 
 from pages.style import apply_style
 
@@ -69,6 +70,56 @@ if st.button(
 ):
 
     st.switch_page("pages/publish_courses.py")
+
+st.divider()
+
+st.subheader("Tutoring Meeting Details")
+
+meeting_type = st.radio(
+    "Choose meeting type:",
+    ["Zoom", "In-Person"]
+)
+
+if meeting_type == "Zoom":
+    meeting_details = st.text_input(
+        "Enter Zoom link:",
+        placeholder="https://zoom.us/j/..."
+    )
+else:
+    meeting_details = st.text_input(
+        "Enter meeting location:",
+        placeholder="Library second floor room 100"
+    )
+
+# =====================================
+# tutor meeting info
+# =====================================
+if st.button("Save Meeting Information"):
+
+    if meeting_details.strip():
+
+        conn = get_connection()
+
+        try:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    INSERT INTO tutoring_meeting
+                    (tutor_id, meeting_type, meeting_details)
+                    VALUES (%s, %s, %s)
+                """, (
+                    tutor_id,
+                    meeting_type.lower().replace("-", "_"),
+                    meeting_details
+                ))
+
+            conn.commit()
+            st.success("Meeting information saved!")
+
+        finally:
+            release_connection(conn)
+
+    else:
+        st.warning("Please enter meeting information.")
 
 
 # =====================================

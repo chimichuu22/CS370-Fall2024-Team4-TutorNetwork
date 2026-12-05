@@ -16,7 +16,8 @@ from auth import require_role
 from session_store import (
     requests,
     completed_sessions,
-    submit_feedback
+    submit_feedback,
+    get_tutor_meeting
 )
 
 
@@ -289,7 +290,6 @@ tab1, tab2, tab3, tab4 = st.tabs([
 
 ])
 
-
 # =====================================
 # UPCOMING SESSIONS
 # =====================================
@@ -306,6 +306,83 @@ with tab1:
     for item in upcoming:
 
         session_card(item, person="tutor")
+
+        meeting = get_tutor_meeting(item["tutor_id"])
+
+        if meeting:
+
+            st.subheader("Meeting Information")
+
+            if meeting["meeting_type"] == "zoom":
+
+                st.write("Meeting Type: Zoom")
+
+                st.link_button(
+                    "Join Zoom Meeting",
+                    meeting["meeting_details"]
+                )
+
+            else:
+
+                st.write("Meeting Type: In-Person")
+
+                st.write(
+                    "Location:",
+                    meeting["meeting_details"]
+                )
+
+        else:
+
+            st.info(
+                "The tutor has not provided meeting information yet."
+            )
+
+        st.divider()
+
+with tab1:
+
+    if not upcoming:
+
+        empty_state(
+            "No upcoming sessions. "
+            "Find a tutor and schedule your next session."
+        )
+
+    for item in upcoming:
+
+        session_card(item, person="tutor")
+
+        meeting = get_tutor_meeting(item["tutor_id"])
+
+        if meeting:
+
+            st.subheader("Meeting Information")
+
+            if meeting["meeting_type"] == "zoom":
+
+                st.write("Meeting Type: Zoom")
+
+                st.link_button(
+                    "Join Zoom Meeting",
+                    meeting["meeting_details"]
+                )
+
+            else:
+
+                st.write("Meeting Type: In-Person")
+
+                st.write(
+                    "Location:",
+                    meeting["meeting_details"]
+                )
+
+        else:
+
+            st.info(
+                "The tutor has not provided meeting information yet."
+            )
+
+        st.divider()
 
 
 # =====================================
