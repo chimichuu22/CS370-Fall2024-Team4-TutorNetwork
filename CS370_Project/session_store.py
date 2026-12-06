@@ -894,32 +894,3 @@ def tutor_reviews(tutor_id):
 
     finally:
         release_connection(conn)
-
-
-
-def get_tutor_meeting(tutor_id):
-    require_role("student")
-
-    conn = get_connection()
-
-    try:
-        with conn.cursor(
-            cursor_factory=psycopg2.extras.RealDictCursor
-        ) as cur:
-
-            cur.execute("""
-                SELECT
-                    meeting_type,
-                    meeting_details
-                FROM tutoring_meeting
-                WHERE tutor_id = %s
-                ORDER BY meeting_id DESC
-                LIMIT 1
-            """, (tutor_id,))
-
-            result = cur.fetchone()
-
-            return dict(result) if result else None
-
-    finally:
-        release_connection(conn)
