@@ -10,7 +10,7 @@ from components import (
     empty_state
 )
 
-from session_store import publish, slots
+from session_store import publish, slots, cancel_availability
 from auth import require_role
 
 
@@ -40,6 +40,12 @@ page_header(
     "and connect with students.",
     "tutor"
 )
+
+flash = st.session_state.pop("flash", None)
+
+if flash:
+    ok, msg = flash
+    (st.success if ok else st.warning)(msg)
 
 
 
@@ -81,6 +87,16 @@ with left:
             "Available time",
             value=datetime.time(15, 0),
             format="12h"
+        )
+
+        meeting_label = st.radio(
+            "Meeting type",
+            ["Zoom", "In person"],
+            horizontal=True
+        )
+
+        meeting_type = (
+            "zoom" if meeting_label == "Zoom" else "in_person"
         )
 
         description = st.text_area(
@@ -125,7 +141,8 @@ with left:
                     course,
                     available_date,
                     available_time,
-                    description
+                    description,
+                    meeting_type
                 )
 
             if success:
@@ -231,6 +248,29 @@ def show_course(slot, upcoming=True):
         st.caption("SESSION TIME")
 
         st.write(f"**{time_text}**")
+
+        st.caption("MEETING TYPE")
+
+        st.write(
+            "**Zoom**" if slot.get("meeting_type") == "zoom"
+            else "**In person**"
+        )
+
+
+        if upcoming:
+
+            if st.button(
+                "Cancel availability",
+                key=f"cancel_{slot['id']}",
+                use_container_width=True
+            ):
+
+                success, message = cancel_availability(slot["id"])
+
+                st.session_state["flash"] = (success, message)
+
+                st.rerun()
+
 
 
 

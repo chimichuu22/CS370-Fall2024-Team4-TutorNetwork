@@ -101,6 +101,12 @@ def show_rating(tutor_id):
         st.caption("New tutor · No reviews yet")
 
 
+def meeting_label(slot):
+
+    if slot.get("meeting_type") == "zoom":
+        return "💻 Zoom"
+
+    return "📍 In person"
 
 selected = next(
     (
@@ -257,6 +263,10 @@ if selected:
                 )
 
             st.write(session_time)
+
+            st.write("**Meeting type**")
+
+            st.write(meeting_label(selected))
 
             st.divider()
 
@@ -428,7 +438,8 @@ else:
 
                 st.caption(
                     f"📅 {date_text}  |  "
-                    f"🕒 {time_text}"
+                    f"🕒 {time_text}  |  "
+                    f"{meeting_label(tutor)}"
                 )
 
             with right:

@@ -202,20 +202,21 @@ with tab1:
                         "Declined"
                     )
 
-            # DISPLAY MEETING INFORMATION FIELDS
+            #displays the meeting information fields
             if st.session_state.get("accepting_request_id") == item["id"]:
 
                 st.divider()
 
                 st.subheader("Tutoring Meeting Details")
 
-                meeting_type = st.radio(
-                    "Choose meeting type:",
-                    ["Zoom", "In-Person"],
-                    key=f"meeting_type_{item['id']}"
+                is_zoom = item["slot_meeting_type"] == "zoom"
+
+                st.caption(
+                    "This slot was published as "
+                    + ("Zoom." if is_zoom else "In person.")
                 )
 
-                if meeting_type == "Zoom":
+                if is_zoom:
 
                     meeting_details = st.text_input(
                         "Enter Zoom link:",
@@ -230,8 +231,8 @@ with tab1:
                         placeholder="Library second floor room 100",
                         key=f"meeting_details_{item['id']}"
                     )
-
                 col1, col2 = st.columns(2)
+
 
                 #confirms acceptance
                 with col1:
@@ -248,9 +249,9 @@ with tab1:
                             success = decide(
                                 item["id"],
                                 "Accepted",
-                                meeting_type.lower().replace("-", "_"),
-                                meeting_details
+                                meeting_details=meeting_details
                             )
+                            
 
                             if success:
 

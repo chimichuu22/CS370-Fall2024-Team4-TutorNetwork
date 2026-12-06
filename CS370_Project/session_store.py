@@ -35,6 +35,7 @@ def _cached_slots(role, tutor_id=None):
                     a.available_date AS "Date",
                     a.start_time AS time,
                     a.end_time,
+                    a.meeting_type,
                     u.full_name AS name,
                     t.description,
                     t.qualifications,
@@ -131,6 +132,7 @@ def requests():
                     a.available_date AS "Date",
                     a.start_time AS time,
                     a.end_time,
+                    a.meeting_type AS slot_meeting_type,
                     tm.meeting_type,
                     tm.meeting_details
 
@@ -188,8 +190,11 @@ def accepted_sessions():
 
 
 # will publish the courses
-def publish(name, course, date, time, description):
+def publish(name, course, date, time, description,meeting_type):
     tutor_id = require_role("tutor")
+
+    if meeting_type not in ("zoom", "in_person"):
+        return False, "Choose Zoom or In person."
 
     course = course.strip().upper()
 
@@ -301,15 +306,17 @@ def publish(name, course, date, time, description):
                     course_id,
                     available_date,
                     start_time,
-                    end_time
+                    end_time,
+                    meeting_type
                 )
-                VALUES (%s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s)
             """, (
                 tutor_id,
                 course_id,
                 date,
                 start_time,
-                end_time
+                end_time,
+                meeting_type
             ))
 
         conn.commit()
@@ -327,6 +334,81 @@ def publish(name, course, date, time, description):
     finally:
         release_connection(conn)
 
+
+def cancel_availability(availability_id):
+    tutor_id = require_role("tutor")
+
+    conn = get_connection()
+
+    try:
+        with conn.cursor() as cur:
+
+            # Make sure this slot belongs to the logged-in tutor
+            cur.execute("""
+                SELECT availability_id
+                FROM availability
+                WHERE availability_id = %s
+                  AND tutor_id = %s
+                FOR UPDATE
+            """, (availability_id, tutor_id))
+
+            if cur.fetchone() is None:
+                return False, "Availability not found."
+
+            # Don't pull the slot out from under students
+            cur.execute("""
+                SELECT COUNT(*)
+                FROM session_request
+                WHERE availability_id = %s
+                  AND status IN ('Pending', 'Accepted')
+            """, (availability_id,))
+
+            if cur.fetchone()[0] > 0:
+                conn.rollback()
+                return False, (
+                    "Students have requested this time slot. "
+                    "Decline or cancel those requests first."
+                )
+
+            # Clear out inactive history (Declined/Cancelled) tied to this slot
+            cur.execute("""
+                DELETE FROM tutoring_meeting
+                WHERE request_id IN (
+                    SELECT request_id
+                    FROM session_request
+                    WHERE availability_id = %s
+                )
+            """, (availability_id,))
+
+            cur.execute("""
+                DELETE FROM session_request
+                WHERE availability_id = %s
+            """, (availability_id,))
+
+            # Finally, delete the slot itself
+            cur.execute("""
+                DELETE FROM availability
+                WHERE availability_id = %s
+                  AND tutor_id = %s
+            """, (availability_id, tutor_id))
+
+        conn.commit()
+        _cached_slots.clear()
+
+        return True, "Availability cancelled."
+
+    except psycopg2.errors.ForeignKeyViolation as error:
+        conn.rollback()
+        print("Cancel availability FK error:", error)
+        return False, "This slot has related records and can't be deleted."
+
+    except Exception as error:
+        conn.rollback()
+        print("Cancel availability error:", error)
+        return False, "Unable to cancel availability."
+
+    finally:
+        release_connection(conn)
 
 
 def submit(slot, student_name=None):
@@ -413,19 +495,14 @@ def submit(slot, student_name=None):
 
 
 #accepts or decline student request
-def decide(request_id, status, meeting_type=None, meeting_details=None):
+def decide(request_id, status, meeting_details=None):
 
     tutor_id = require_role("tutor")
 
     if status not in ("Accepted", "Declined"):
         return False
 
-    # Meeting information is required when accepting.
     if status == "Accepted":
-
-        if meeting_type not in ("zoom", "in_person"):
-            return False
-
         if not meeting_details or not meeting_details.strip():
             return False
 
@@ -434,7 +511,6 @@ def decide(request_id, status, meeting_type=None, meeting_details=None):
     try:
         with conn.cursor() as cur:
 
-            # Verify tutor ownership and update request status.
             cur.execute("""
                 UPDATE session_request AS sr
                 SET status = %s
@@ -443,17 +519,17 @@ def decide(request_id, status, meeting_type=None, meeting_details=None):
                   AND sr.request_id = %s
                   AND a.tutor_id = %s
                   AND sr.status = 'Pending'
-            """, (
-                status,
-                request_id,
-                tutor_id
-            ))
+                RETURNING a.meeting_type
+            """, (status, request_id, tutor_id))
 
-            if cur.rowcount == 0:
+            row = cur.fetchone()
+
+            if row is None:
                 conn.rollback()
                 return False
 
-            # Save meeting information for this specific request.
+            slot_meeting_type = row[0]
+
             if status == "Accepted":
 
                 cur.execute("""
@@ -467,7 +543,7 @@ def decide(request_id, status, meeting_type=None, meeting_details=None):
                 """, (
                     request_id,
                     tutor_id,
-                    meeting_type,
+                    slot_meeting_type,
                     meeting_details.strip()
                 ))
 
@@ -530,6 +606,8 @@ def cancel_session(request_id):
 
     finally:
         release_connection(conn)
+
+
 
 
 def complete_session(request_id):
