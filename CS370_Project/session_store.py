@@ -25,6 +25,14 @@ def _cached_slots(role, tutor_id=None):
                 condition = "AND a.tutor_id = %s"
                 params = (tutor_id,)
             else:
+                condition = """
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM session_request sr
+                        WHERE sr.availability_id = a.availability_id
+                          AND sr.status IN ('Pending', 'Accepted')
+                    )
+                """
                 params = ()
 
             cur.execute(f"""
@@ -449,20 +457,16 @@ def submit(slot, student_name=None):
             if session_datetime <= datetime.datetime.now():
                 return False, "This availability has expired."
 
-            # Check for duplicate active requests
+            # Block if anyone already has a Pending/Accepted request on this slot
             cur.execute("""
-                SELECT request_id
+                SELECT 1
                 FROM session_request
                 WHERE availability_id = %s
-                  AND student_id = %s
                   AND status IN ('Pending', 'Accepted')
-            """, (
-                slot["id"],
-                student_id
-            ))
+            """, (slot["id"],))
 
             if cur.fetchone():
-                return False, "This slot already has an active request."
+                return False, "This slot has already been requested."
 
             # Submit request using authenticated student ID
             cur.execute("""
@@ -480,6 +484,7 @@ def submit(slot, student_name=None):
             ))
 
         conn.commit()
+        _cached_slots.clear()
 
         return True, "Request submitted with Pending status."
 
@@ -491,7 +496,6 @@ def submit(slot, student_name=None):
 
     finally:
         release_connection(conn)
-
 
 
 #accepts or decline student request
@@ -548,6 +552,7 @@ def decide(request_id, status, meeting_details=None):
                 ))
 
         conn.commit()
+        _cached_slots.clear()
         return True
 
     except Exception as error:
@@ -597,6 +602,7 @@ def cancel_session(request_id):
                 return False, "Session could not be cancelled."
 
         conn.commit()
+        _cached_slots.clear()
         return True, "Session cancelled successfully."
 
     except Exception as error:
