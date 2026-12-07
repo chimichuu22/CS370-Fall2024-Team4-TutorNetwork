@@ -7,3 +7,4 @@ textColor = "#17324D"
 
 [client]
 showSidebarNavigation = false
+toolbarMode = "minimal"
